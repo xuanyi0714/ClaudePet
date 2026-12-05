@@ -72,6 +72,11 @@ CLIPS: dict[str, dict] = {
     "landing_float":     {"src": "28_landing_float.mp4", "ease_in": False},
     "morning_light":     {"src": "29_morning_light.mp4"},
     "lamp_reminder":     {"src": "30_lamp_reminder.mp4"},
+    # work actions v2: whole-body, steady busy middle that the pet loops while Claude works
+    "work_typewriter":   {"src": "31_w1_typewriter.mp4"},
+    "work_think_sway":   {"src": "32_w2_think_sway.mp4", "fit_overhead": 0.68},   # cloud pokes above the stage
+    "work_page_flip":    {"src": "33_w3_page_flip.mp4"},
+    "work_quill_write":  {"src": "34_w4_quill_write.mp4"},
 }
 
 
@@ -82,6 +87,37 @@ def to_canvas(frame_bgr: np.ndarray) -> np.ndarray:
         frame_bgr = cv2.resize(frame_bgr, (SRC_W, SRC_H), interpolation=cv2.INTER_CUBIC)
     stage = frame_bgr[STAGE_Y0:STAGE_Y1]
     return cv2.resize(stage, (CANVAS_W, CANVAS_H), interpolation=cv2.INTER_AREA)
+
+
+def fit_overhead(frame_bgr: np.ndarray, s: float, head_y: int = 400) -> np.ndarray:
+    """Shrink floating effects that sit entirely above the head (e.g. a thought cloud reaching
+    past the top of the stage) about their bottom-centre.  Same factor every frame: no popping."""
+    c = frame_bgr.astype(np.int32)
+    fg = ((c[..., 0] - np.maximum(c[..., 1], c[..., 2])) < 60).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(fg[:head_y], 8)
+    ids = [k for k in range(1, n) if st[k][4] > 20 and st[k][1] + st[k][3] < head_y - 2]
+    if not ids:
+        return frame_bgr
+    m = np.isin(lab, ids).astype(np.uint8)
+    m = cv2.dilate(m, np.ones((9, 9), np.uint8))                 # take the soft edges along
+    ys, xs = np.where(m > 0)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    out = frame_bgr.copy()
+    patch = frame_bgr[y0:y1, x0:x1].astype(np.float32)
+    pm = m[y0:y1, x0:x1].astype(np.float32)
+    bg = background_colour(frame_bgr)
+    region = out[y0:y1, x0:x1].astype(np.float32)
+    region = region * (1 - pm[..., None]) + bg[None, None, :] * pm[..., None]   # erase the original
+    out[y0:y1, x0:x1] = np.clip(region, 0, 255).astype(np.uint8)
+    w, h = x1 - x0, y1 - y0
+    nw, nh = max(1, int(round(w * s))), max(1, int(round(h * s)))
+    sp = cv2.resize(patch, (nw, nh), interpolation=cv2.INTER_AREA)
+    sm = cv2.resize(pm, (nw, nh), interpolation=cv2.INTER_AREA)[..., None]
+    cx = (x0 + x1) // 2
+    dx0, dy0 = cx - nw // 2, y1 - nh
+    dst = out[dy0:dy0 + nh, dx0:dx0 + nw].astype(np.float32)
+    out[dy0:dy0 + nh, dx0:dx0 + nw] = np.clip(sp * sm + dst * (1 - sm), 0, 255).astype(np.uint8)
+    return out
 
 
 def background_colour(img: np.ndarray) -> np.ndarray:
@@ -208,7 +244,10 @@ def save_webp(rgba: np.ndarray, path: Path) -> None:
 def build_clip(args: tuple[str, dict, np.ndarray | None]) -> dict:
     clip_id, opt, idle_ref = args
     src = VIDEOS / opt["src"]
-    frames = [key_frame(to_canvas(f)) for f in read_frames(src, opt.get("end"))]
+    raw = read_frames(src, opt.get("end"))
+    if opt.get("fit_overhead"):
+        raw = [fit_overhead(f, opt["fit_overhead"]) for f in raw]
+    frames = [key_frame(to_canvas(f)) for f in raw]
     if opt.get("loop") and len(frames) > 2:
         # last frame repeats the first in a seamless loop: drop it to avoid a stutter
         if np.abs(frames[-1].astype(int) - frames[0].astype(int)).mean() < 6:

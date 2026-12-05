@@ -179,19 +179,28 @@ class FrameStore:
         return s
 
 
+def _px(img: QImage) -> np.ndarray:
+    if img.format() != QImage.Format.Format_ARGB32_Premultiplied:
+        img = img.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+    return np.frombuffer(img.constBits(), np.uint8).reshape(img.height(), img.bytesPerLine())
+
+
 def mix(a: QImage, b: QImage, t: float) -> QImage:
-    """Premultiplied crossfade a*(1-t) + b*t."""
-    out = QImage(b.size(), QImage.Format.Format_ARGB32_Premultiplied)
-    out.setDevicePixelRatio(b.devicePixelRatio())
-    out.fill(0)
-    p = QPainter(out)
-    p.setOpacity(1.0 - t)
-    p.drawImage(0, 0, a)
-    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-    p.setOpacity(t)
-    p.drawImage(0, 0, b)
-    p.end()
-    return out
+    """Premultiplied crossfade a*(1-t) + b*t, exact per channel.
+
+    (QPainter's Plus mode with opacity does NOT add up to full alpha: a mid-fade frame came out
+    ~75% opaque, so the pet flashed see-through at every transition.)"""
+    if a.size() != b.size():
+        return b
+    k = int(round(max(0.0, min(1.0, t)) * 256))
+    pa, pb = _px(a), _px(b)
+    if pa.shape != pb.shape:
+        return b
+    out = ((pa.astype(np.uint16) * (256 - k) + pb.astype(np.uint16) * k + 128) >> 8).astype(np.uint8)
+    h, bpl = out.shape
+    img = QImage(out.data, b.width(), h, bpl, QImage.Format.Format_ARGB32_Premultiplied).copy()
+    img.setDevicePixelRatio(b.devicePixelRatio())
+    return img
 
 
 @dataclass
@@ -208,6 +217,8 @@ class Track:
     idx: int = 0
     done: bool = False
     rate: float = 1.0             # playback speed (frames per step)
+    hold: tuple[int, int] | None = None   # loop [a, b) inside the clip until released, then play out
+    seam: int = 3                 # crossfade frames where a hold loop wraps
     frac: float = 0.0
     requested: float = field(default_factory=time.monotonic)
 
@@ -264,17 +275,23 @@ class Player(QObject):
 
     def play(self, clip: str, *, start: int = 0, end: int | None = None, loop: bool | None = None,
              blend: int = 4, when: str = "now", max_wait: float = 1.2,
-             on_end: Callable[[], None] | None = None, tag: str = "", rate: float = 1.0) -> None:
+             on_end: Callable[[], None] | None = None, tag: str = "", rate: float = 1.0,
+             hold: tuple[int, int] | None = None) -> None:
         if not self.store.has(clip):
             if on_end:
                 on_end()
             return
         self.pending = self._make(clip, start=start, end=end, loop=loop, blend=blend, when=when,
-                                  max_wait=max_wait, on_end=on_end, tag=tag, rate=rate)
+                                  max_wait=max_wait, on_end=on_end, tag=tag, rate=rate, hold=hold)
         self.store.request(clip, start, 8, end=self.pending.end, prio=0)
 
     def idle(self, when: str = "now", blend: int = 4) -> None:
         self.play(IDLE, loop=True, when=when, blend=blend, tag="idle")
+
+    def release_hold(self) -> None:
+        """Let a held work loop run on into the clip's own ending."""
+        if self.cur is not None and self.cur.hold is not None:
+            self.cur.hold = None
 
     def cancel_pending(self) -> None:
         self.pending = None
@@ -349,23 +366,35 @@ class Player(QObject):
         if adv <= 0:
             return
         nxt = c.idx + adv
-        if nxt >= c.end:
+        seam = False
+        if c.hold is not None and nxt >= c.hold[1]:
+            nxt, seam = c.hold[0], True
+        elif nxt >= c.end:
             if c.loop:
                 nxt = c.start
             else:
                 self._finish(c)
                 return
         if self.store.get(c.clip, nxt) is None:
-            self.store.request(c.clip, nxt, READ_AHEAD, loop=c.loop, end=c.end)
+            self.store.request(c.clip, nxt, READ_AHEAD, loop=c.loop, end=self._read_end(c))
             c.frac -= c.rate                 # hold the frame until it is decoded
             return
         c.frac -= adv
         c.idx = nxt
+        if seam and c.seam > 0 and self.image is not None:
+            # wrap of a held loop: dissolve from the last shown frame so the seam doesn't pop
+            self._blend_from = None
+            self._blend_snapshot = self.image
+            self._blend_total = self._blend_left = c.seam + 1
         if self._blend_from is not None:
             b = self._blend_from
             b.idx = b.idx + 1 if b.idx + 1 < b.end else (b.start if b.loop else b.idx)
         if self._blend_left > 0:
             self._blend_left -= 1
+
+    @staticmethod
+    def _read_end(c: Track) -> int:
+        return c.hold[1] if c.hold is not None else c.end
 
     def _finish(self, c: Track) -> None:
         c.done = True
@@ -403,10 +432,16 @@ class Player(QObject):
             self._blend_from = None
             self._blend_snapshot = None
         self.image = img
-        self.store.request(c.clip, c.idx + 1, READ_AHEAD, loop=c.loop, end=c.end)
+        self.store.request(c.clip, c.idx + 1, READ_AHEAD, loop=c.loop, end=self._read_end(c))
         if self.pending is not None:
             self.store.request(self.pending.clip, self.pending.start, 8, end=self.pending.end, prio=0)
-        keep = {c.clip: (c.start, c.end) if c.loop else (max(c.start, c.idx - 2), c.idx + READ_AHEAD + 2)}
+        if c.loop:
+            win = (c.start, c.end)
+        elif c.hold is not None:             # keep the whole loop decoded: no re-decoding every pass
+            win = (min(c.hold[0], max(c.start, c.idx - 2)), max(c.hold[1], c.idx + READ_AHEAD + 2))
+        else:
+            win = (max(c.start, c.idx - 2), c.idx + READ_AHEAD + 2)
+        keep = {c.clip: win}
         if self.pending is not None:
             keep[self.pending.clip] = (self.pending.start, self.pending.start + 12)
         if self._blend_from is not None:

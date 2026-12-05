@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import ctypes
 import logging
+import logging.handlers
+import os
+import subprocess
 import sys
 import time
 import traceback
@@ -15,8 +18,8 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from . import __version__
 from .activity import ActivityWatcher
-from .claudeproc import PET_MUTEX, WATCHER_MUTEX, claude_desktop_running, hold_mutex, mutex_exists
-from .config import ICON_PATH, LOG_PATH, ROOT, Palette as P, Settings
+from .claudeproc import PET_MUTEX, WATCHER_MUTEX, claude_desktop_running, hold_mutex, mutex_exists, wait_pid_exit
+from .config import ICON_PATH, LOG_PATH, RESTART_FLAG, ROOT, Palette as P, Settings
 from .director import Director
 from .pet_window import PetWindow
 from .player import FrameStore, Player
@@ -303,6 +306,7 @@ class PetApp:
         m.addAction(self.a_auto)
         about = m.addAction(f"ClaudePet {__version__}")
         about.setEnabled(False)
+        m.addAction("重启桌宠", self.restart)
         m.addAction("退出", self.quit)
         self.tray.setContextMenu(self.menu)
         self.tray.activated.connect(self._tray_activated)
@@ -365,6 +369,14 @@ class PetApp:
         self._sync_menu()
 
     def _follow_claude(self) -> None:
+        if RESTART_FLAG.exists():                  # restart asked for from outside (e.g. after an update)
+            try:
+                RESTART_FLAG.unlink()
+            except OSError:
+                pass
+            else:
+                self.restart()
+                return
         if not self.s.follow_claude:
             return
         if claude_desktop_running():
@@ -403,6 +415,14 @@ class PetApp:
         self.director.reanchor()
         self._sync_menu()
 
+    def restart(self) -> None:
+        """Start a fresh pet that waits for this one to exit, then quit."""
+        logging.info("restarting")
+        subprocess.Popen([_pythonw(), str(ROOT / "ClaudePet.pyw"), "--after", str(os.getpid())], cwd=str(ROOT),
+                         creationflags=0x00000008 | 0x00000200, close_fds=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.quit()
+
     def quit(self) -> None:
         self.s.pos = [self.pet.x(), self.pet.y()]
         self.s.save()
@@ -412,8 +432,13 @@ class PetApp:
 
 
 def main() -> int:
-    logging.basicConfig(filename=LOG_PATH, level=logging.INFO,
-                        format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
+    handler = logging.handlers.RotatingFileHandler(LOG_PATH, maxBytes=1_000_000, backupCount=1, encoding="utf-8")
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[handler])
+    if "--after" in sys.argv:                  # restarted: let the old instance finish exiting first
+        try:
+            wait_pid_exit(int(sys.argv[sys.argv.index("--after") + 1]))
+        except (IndexError, ValueError):
+            pass
 
     def hook(t, v, tb):
         logging.error("".join(traceback.format_exception(t, v, tb)))

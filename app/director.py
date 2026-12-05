@@ -3,35 +3,52 @@
 Restraint rules (after the Codex pet):
 * an action always plays to its end; clicks during an action only get a short reply bubble;
 * automatic actions start only from idle, at a pose-matched idle frame;
-* work-status actions replay while Claude keeps working, with a breather in between;
+* work-status actions play in once, loop their busy middle while Claude keeps working, then end naturally;
 * completion is celebrated at the next safe moment, never cutting an action;
 * drag is the only thing that interrupts (physics wins).
 """
 from __future__ import annotations
 
+import logging
 import random
 import time
 from datetime import datetime
 
 from PySide6.QtCore import QEasingCurve, QObject, QPoint, QTimer, QVariantAnimation
 
-from .lines import ACTION_LINES, BUSY_POKES, RANDOM_LINES
+from .lines import ACTION_LINES, BUSY_POKES, RANDOM_LINES, SHAKE_LINES
 from .player import IDLE
 from .quota import remaining
 
 STATUS_ACTION = {
     "prompt": "receive_letter",
-    "thinking": "thinking_stars",
-    "read": "page_stream",
-    "web": "page_stream",
-    "edit": "cut_and_paste",
-    "run": "crank_gears",
+    "thinking": "work_think_sway",
+    "read": "work_page_flip",
+    "web": "work_page_flip",
+    "edit": "work_quill_write",
+    "run": "work_typewriter",
     "agent": "paper_helpers",
     "ask": "question_sign",
     "compact": "compress_booklet",
     "error": "spilled_ink",
     "done": "book_bloom",
 }
+# Busy middle stretch of each work clip: played in once, looped while the state lasts, then the
+# clip's own ending (like 白龙 typing / Gemini's cube).  Picked where the motion is biggest and
+# the two ends match best; the wrap gets a short dissolve.
+WORK_LOOPS = {
+    "work_typewriter": (71, 128),
+    "work_think_sway": (77, 118),
+    "work_page_flip": (61, 112),
+    "work_quill_write": (60, 126),
+    "thinking_stars": (71, 115),
+    "page_stream": (48, 89),
+    "cut_and_paste": (48, 84),
+    "crank_gears": (49, 96),
+    "paper_helpers": (75, 119),
+}
+WORK_SWITCH_STABLE = 2.0      # a new work kind must hold this long before we leave the loop
+WORK_MIN_SHOW = 8.0           # and the current one shows at least this long
 WORK_KINDS = {"thinking", "read", "web", "edit", "run", "agent"}
 IDLE_VARIANTS = ["book_roof", "flower_pinwheel", "bookmark_fishing", "blow_dust", "book_stack", "paper_crane"]
 INTERACTIONS = {"hide_behind_book", "skirt_twirl", "sunflower_stamp", "knock_screen", "happy_flower", "pocket_watch"}
@@ -56,6 +73,8 @@ class Director(QObject):
         self.pending_once: list[str] = []          # one-shot status actions (prompt/error/compact/ask)
         self.celebrate = False
         self.work_kind: str | None = None
+        self.work_started = 0.0
+        self._work_change_since: float | None = None
         self.last_status_clip = ""
         self.last_status_end = 0.0
         self.last_status_line = ""
@@ -82,6 +101,7 @@ class Director(QObject):
         pet.head_hovered.connect(self.on_pat)
         pet.drag_started.connect(self.on_drag_start)
         pet.drag_ended.connect(self.on_drag_end)
+        pet.shaking.connect(self.on_shaking)
         pet.moved.connect(self.reanchor)
 
         activity.event.connect(self.on_activity)
@@ -190,6 +210,8 @@ class Director(QObject):
     LIFT_AIRBORNE = 36
     LAND_FLOAT = 84
     LAND_LOW = 110
+    LAND_DIZZY_CUT = 124     # landing_float: feet down and nearly standing
+    DIZZY_FROM = 14          # dizzy: where the wobble actually starts
 
     def warm_drag(self) -> None:
         st = self.player.store
@@ -197,6 +219,7 @@ class Director(QObject):
         st.prefetch("drag_loop", 0, 10, ttl=None)
         st.prefetch("landing_float", self.LAND_FLOAT, 10, ttl=None)
         st.prefetch("landing_float", self.LAND_LOW, 10, ttl=None)
+        st.prefetch("dizzy", self.DIZZY_FROM, 10, ttl=None)
 
     def on_drag_start(self) -> None:
         self._touch()
@@ -219,7 +242,12 @@ class Director(QObject):
         else:
             self._land(self.LAND_FLOAT, blend=2)
 
+    def on_shaking(self) -> None:
+        logging.info("shaken while dragging")
+        self.say(random.choice(SHAKE_LINES), 1800)
+
     def on_drag_end(self, shaken: bool) -> None:
+        logging.info("drag end shaken=%s", shaken)
         self.dragging = False
         self._shaken = shaken
         self.s.pos = [self.pet.x(), self.pet.y()]
@@ -234,17 +262,23 @@ class Director(QObject):
             self._land(self.LAND_LOW if cur.idx < self.LIFT_AIRBORNE else self.LAND_FLOAT, blend=4)
         elif cur is not None and cur.clip == "drag_loop":
             self._land(self.LAND_FLOAT, blend=4)
+        else:                                # e.g. caught mid-landing and let go again at once
+            self.player.cancel_pending()
+            if shaken:
+                self._shaken = False
+                self.play("dizzy", blend=3, when="end", tag="dizzy")
 
     def _land(self, start: int, blend: int) -> None:
         shaken = getattr(self, "_shaken", False)
-        self.play("landing_float", start=start, blend=blend, when="now", tag="drag",
-                  on_end=(self._after_landing_dizzy if shaken else None))
+        # shaken: cut the landing right after touchdown and go straight into the dizzy spell
+        self.play("landing_float", start=start, end=(self.LAND_DIZZY_CUT if shaken else None), blend=blend,
+                  when="now", tag="drag", on_end=(self._after_landing_dizzy if shaken else None))
         if not shaken and self.cooled("land_line", 20):
             QTimer.singleShot(900, lambda: self.say(ACTION_LINES["landing_float"], 2200))
 
     def _after_landing_dizzy(self) -> None:
         self._shaken = False
-        self.play("dizzy", blend=2, tag="dizzy")
+        self.play("dizzy", start=self.DIZZY_FROM, blend=5, tag="dizzy")
 
     def on_card_toggle(self) -> None:
         self._touch()
@@ -359,10 +393,35 @@ class Director(QObject):
     def set_hidden(self, hidden: bool) -> None:
         self.hidden = hidden
 
+    def _supervise_work(self, now: float) -> bool:
+        """While a work loop is held: keep it while Claude stays in that state, otherwise let it
+        play out.  Returns True if a work loop is current (nothing else should start)."""
+        cur = self.player.cur
+        if cur is None or cur.hold is None or cur.tag != "status" or self.player.pending is not None:
+            return False
+        want = None
+        if self.s.status_link and self.activity.active() and not (
+                self.pending_once or self.celebrate or self.pending_panic):
+            state = self.activity.current.state if self.activity.current else ""
+            if state != "ask":
+                want = STATUS_ACTION.get(self.work_kind or "")
+        if want == cur.clip:
+            self._work_change_since = None
+        elif want is None:                    # finished, new task, question, error...: wrap up now
+            self.player.release_hold()
+        else:
+            if self._work_change_since is None:
+                self._work_change_since = now
+            if now - self._work_change_since >= WORK_SWITCH_STABLE and now - self.work_started >= WORK_MIN_SHOW:
+                self.player.release_hold()
+        return True
+
     def _tick(self) -> None:
         if self.hidden or self.dragging:
             return
         now = time.monotonic()
+        if self._supervise_work(now):
+            return
         if not self.player.is_idle():
             return
         idle_for = now - self.last_action_end
@@ -405,10 +464,12 @@ class Director(QObject):
             kind = self.work_kind
             clip = STATUS_ACTION.get(kind or "")
             if clip:
-                gap = 9.0 if clip == self.last_status_clip else 3.0
+                gap = 2.5 if clip == self.last_status_clip else 0.8
                 if now - max(self.last_status_end, self.last_action_end) >= gap:
                     self.last_status_clip = clip
-                    self.play(clip, when="sync", tag="status")
+                    self.work_started = now
+                    self._work_change_since = None
+                    self.play(clip, when="sync", tag="status", hold=WORK_LOOPS.get(clip))
             return
         # 6) long quiet: tidy the skirt once
         if self.s.idle_actions and not self.tidied and now - self.last_user > 600 and not self.activity.recent(600) \

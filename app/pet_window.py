@@ -23,6 +23,7 @@ class PetWindow(QWidget):
     head_hovered = Signal()
     drag_started = Signal()
     drag_ended = Signal(bool)           # shaken?
+    shaking = Signal()                  # shaken hard enough while still held
     moved = Signal()
     context_menu = Signal(QPoint)
 
@@ -46,8 +47,7 @@ class PetWindow(QWidget):
         self._dragging = False
         self._long_fired = False
         self._clicks: list[float] = []
-        self._shake: list[tuple[float, int]] = []
-        self._shake_dir = 0
+        self._shake_axes = [[0, 0, 0], [0, 0, 0]]
         self._shake_flips: list[float] = []
         self.shaken = False
 
@@ -136,9 +136,8 @@ class PetWindow(QWidget):
                 self._long.stop()
                 self._settle.stop()
                 self._clicks.clear()
-                self._shake.clear()
+                self._shake_axes = [[0, g.x(), g.x()], [0, g.y(), g.y()]]
                 self._shake_flips.clear()
-                self._shake_dir = 0
                 self.shaken = False
                 self.drag_started.emit()
             if self._dragging:
@@ -191,19 +190,27 @@ class PetWindow(QWidget):
             self._clicks.clear()
             self.long_pressed.emit()
 
+    SHAKE_AMP = 36          # px the cursor must come back from a turning point to count as a swing
+    SHAKE_SWINGS = 3        # turn-arounds ...
+    SHAKE_WINDOW = 2.0      # ... within this many seconds
+
     def _track_shake(self, g: QPoint) -> None:
+        """Count turn-arounds on each axis: a swing is a reversal of >= SHAKE_AMP px from the
+        furthest point reached.  Fast wiggles cancel out in a net-displacement window, this doesn't."""
         now = time.monotonic()
-        self._shake.append((now, g.x()))
-        self._shake = [s for s in self._shake if now - s[0] < 0.25]
-        if len(self._shake) < 2:
-            return
-        dx = self._shake[-1][1] - self._shake[0][1]
-        if abs(dx) < 28:
-            return
-        d = 1 if dx > 0 else -1
-        if self._shake_dir and d != self._shake_dir:
-            self._shake_flips.append(now)
-        self._shake_dir = d
-        self._shake_flips = [t for t in self._shake_flips if now - t < 1.8]
-        if len(self._shake_flips) >= 4:
+        for axis, v in ((0, g.x()), (1, g.y())):
+            st = self._shake_axes[axis]          # [direction, extreme, anchor]
+            d, ext, anchor = st
+            if d == 0:
+                if abs(v - anchor) >= self.SHAKE_AMP // 2:
+                    st[0], st[1] = (1 if v > anchor else -1), v
+                continue
+            if (v - ext) * d > 0:
+                st[1] = v                        # still going the same way: push the extreme
+            elif abs(ext - v) >= self.SHAKE_AMP:
+                st[0], st[1] = -d, v             # turned around far enough: one swing
+                self._shake_flips.append(now)
+        self._shake_flips = [t for t in self._shake_flips if now - t < self.SHAKE_WINDOW]
+        if len(self._shake_flips) >= self.SHAKE_SWINGS and not self.shaken:
             self.shaken = True
+            self.shaking.emit()

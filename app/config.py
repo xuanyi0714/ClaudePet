@@ -16,7 +16,12 @@ DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 SETTINGS_PATH = DATA_DIR / "settings.json"
 TOKENS_DB = DATA_DIR / "tokens.sqlite3"
-LOG_PATH = DATA_DIR / "claudepet.log"
+# Log and restart request live in the project folder: they must be the same files for every
+# process (a pet launched from a sandboxed shell may see a virtualised %LOCALAPPDATA%).
+LOG_DIR = ROOT / "logs"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+LOG_PATH = LOG_DIR / "claudepet.log"
+RESTART_FLAG = ROOT / "run" / "restart.request"
 
 CLAUDE_HOME = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
 PROJECTS_DIR = CLAUDE_HOME / "projects"

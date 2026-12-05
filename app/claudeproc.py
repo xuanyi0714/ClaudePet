@@ -66,6 +66,17 @@ def claude_desktop_running() -> bool:
         _k32.CloseHandle(snap)
 
 
+def wait_pid_exit(pid: int, timeout_ms: int = 10000) -> None:
+    """Block until process `pid` has exited (or the timeout passes)."""
+    h = _k32.OpenProcess(SYNCHRONIZE, False, pid)
+    if not h:
+        return
+    try:
+        _k32.WaitForSingleObject(h, timeout_ms)
+    finally:
+        _k32.CloseHandle(h)
+
+
 def hold_mutex(name: str):
     """Create a named mutex; returns (handle, already_existed)."""
     h = _k32.CreateMutexW(None, False, name)

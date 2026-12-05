@@ -402,6 +402,58 @@
     830
    ],
    "source": "30_lamp_reminder.mp4"
+  },
+  "work_typewriter": {
+   "id": "work_typewriter",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    82,
+    163,
+    545,
+    831
+   ],
+   "source": "31_w1_typewriter.mp4"
+  },
+  "work_think_sway": {
+   "id": "work_think_sway",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    87,
+    1,
+    553,
+    831
+   ],
+   "source": "32_w2_think_sway.mp4"
+  },
+  "work_page_flip": {
+   "id": "work_page_flip",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    97,
+    162,
+    552,
+    831
+   ],
+   "source": "33_w3_page_flip.mp4"
+  },
+  "work_quill_write": {
+   "id": "work_quill_write",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    21,
+    162,
+    540,
+    831
+   ],
+   "source": "34_w4_quill_write.mp4"
   }
  },
  "canvas": [

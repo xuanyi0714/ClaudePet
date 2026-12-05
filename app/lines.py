@@ -18,6 +18,10 @@ ACTION_LINES = {
     "page_stream": "这些文件我一页一页过一遍。",
     "cut_and_paste": "剪一下，贴一下，这里就改好啦。",
     "crank_gears": "命令跑起来啦，我在旁边守着。",
+    "work_typewriter": "命令交给我，噼里啪啦敲进去！",
+    "work_think_sway": "嗯……让我晃一晃，想一想。",
+    "work_page_flip": "这些文件我一页一页翻给你看。",
+    "work_quill_write": "改这里，再改这里……马上就好。",
     "paper_helpers": "小帮手们，分头去查吧！",
     "question_sign": "这一步需要你点个头～",
     "compress_booklet": "把长长的记忆，压成一本小笔记。",
@@ -70,3 +74,11 @@ STATUS_TEXT = {
     "done": "完成啦",
     "web": "查阅网页",
 }
+
+# said the moment a drag turns into a shake (she gets dizzy after landing)
+SHAKE_LINES = [
+    "哇哇哇——你别晃啦！",
+    "停、停一下……眼前全是星星……",
+    "你是在摇签筒吗？！",
+    "书要掉啦——别晃别晃！",
+]
