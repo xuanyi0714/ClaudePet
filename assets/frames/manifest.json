@@ -1,0 +1,418 @@
+{
+ "clips": {
+  "idle_hug_book": {
+   "id": "idle_hug_book",
+   "frames": 189,
+   "fps": 24,
+   "loop": true,
+   "bbox": [
+    99,
+    161,
+    543,
+    831
+   ],
+   "source": "01_idle_hug_book.mp4"
+  },
+  "blow_dust": {
+   "id": "blow_dust",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    1,
+    30,
+    646,
+    842
+   ],
+   "source": "05_blow_dust.mp4"
+  },
+  "book_bloom": {
+   "id": "book_bloom",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    1,
+    110,
+    643,
+    833
+   ],
+   "source": "23_book_bloom.mp4"
+  },
+  "drag_loop": {
+   "id": "drag_loop",
+   "frames": 189,
+   "fps": 24,
+   "loop": true,
+   "bbox": [
+    9,
+    20,
+    646,
+    716
+   ],
+   "source": "26b_drag_loop.mp4"
+  },
+  "knock_screen": {
+   "id": "knock_screen",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    48,
+    162,
+    549,
+    831
+   ],
+   "source": "12_knock_screen.mp4"
+  },
+  "book_roof": {
+   "id": "book_roof",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    88,
+    87,
+    550,
+    830
+   ],
+   "source": "02_book_roof.mp4"
+  },
+  "flower_pinwheel": {
+   "id": "flower_pinwheel",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    102,
+    162,
+    542,
+    830
+   ],
+   "source": "03_flower_pinwheel.mp4"
+  },
+  "bookmark_fishing": {
+   "id": "bookmark_fishing",
+   "frames": 192,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    1,
+    162,
+    636,
+    830
+   ],
+   "source": "04_bookmark_fishing.mp4"
+  },
+  "book_stack": {
+   "id": "book_stack",
+   "frames": 192,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    70,
+    1,
+    557,
+    831
+   ],
+   "source": "06_book_stack.mp4"
+  },
+  "paper_crane": {
+   "id": "paper_crane",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    93,
+    23,
+    540,
+    830
+   ],
+   "source": "07_paper_crane.mp4"
+  },
+  "tidy_skirt": {
+   "id": "tidy_skirt",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    95,
+    163,
+    570,
+    830
+   ],
+   "source": "08_tidy_skirt.mp4"
+  },
+  "hide_behind_book": {
+   "id": "hide_behind_book",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    79,
+    152,
+    566,
+    831
+   ],
+   "source": "09_hide_behind_book.mp4"
+  },
+  "skirt_twirl": {
+   "id": "skirt_twirl",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    30,
+    152,
+    606,
+    831
+   ],
+   "source": "10_skirt_twirl.mp4"
+  },
+  "sunflower_stamp": {
+   "id": "sunflower_stamp",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    1,
+    163,
+    544,
+    830
+   ],
+   "source": "11_sunflower_stamp.mp4"
+  },
+  "happy_flower": {
+   "id": "happy_flower",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    81,
+    132,
+    575,
+    831
+   ],
+   "source": "13_happy_flower.mp4"
+  },
+  "receive_letter": {
+   "id": "receive_letter",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    92,
+    1,
+    545,
+    830
+   ],
+   "source": "14_receive_letter.mp4"
+  },
+  "thinking_stars": {
+   "id": "thinking_stars",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    104,
+    28,
+    541,
+    831
+   ],
+   "source": "15_thinking_stars.mp4"
+  },
+  "page_stream": {
+   "id": "page_stream",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    1,
+    163,
+    646,
+    831
+   ],
+   "source": "16_page_stream.mp4"
+  },
+  "cut_and_paste": {
+   "id": "cut_and_paste",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    84,
+    163,
+    544,
+    831
+   ],
+   "source": "17_cut_and_paste.mp4"
+  },
+  "crank_gears": {
+   "id": "crank_gears",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    83,
+    162,
+    646,
+    830
+   ],
+   "source": "18_crank_gears.mp4"
+  },
+  "paper_helpers": {
+   "id": "paper_helpers",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    1,
+    160,
+    646,
+    850
+   ],
+   "source": "19_paper_helpers.mp4"
+  },
+  "question_sign": {
+   "id": "question_sign",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    105,
+    163,
+    646,
+    831
+   ],
+   "source": "20_question_sign.mp4"
+  },
+  "compress_booklet": {
+   "id": "compress_booklet",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    60,
+    163,
+    581,
+    831
+   ],
+   "source": "21_compress_booklet.mp4"
+  },
+  "spilled_ink": {
+   "id": "spilled_ink",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    102,
+    160,
+    543,
+    830
+   ],
+   "source": "22_spilled_ink.mp4"
+  },
+  "pocket_watch": {
+   "id": "pocket_watch",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    99,
+    163,
+    551,
+    830
+   ],
+   "source": "24_pocket_watch.mp4"
+  },
+  "watch_panic": {
+   "id": "watch_panic",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    103,
+    163,
+    545,
+    831
+   ],
+   "source": "25_watch_panic.mp4"
+  },
+  "drag_lift": {
+   "id": "drag_lift",
+   "frames": 53,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    39,
+    27,
+    619,
+    834
+   ],
+   "source": "26a_drag_lift.mp4"
+  },
+  "dizzy": {
+   "id": "dizzy",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    87,
+    32,
+    562,
+    831
+   ],
+   "source": "27_dizzy.mp4"
+  },
+  "landing_float": {
+   "id": "landing_float",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    12,
+    26,
+    646,
+    831
+   ],
+   "source": "28_landing_float.mp4"
+  },
+  "morning_light": {
+   "id": "morning_light",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    69,
+    163,
+    546,
+    830
+   ],
+   "source": "29_morning_light.mp4"
+  },
+  "lamp_reminder": {
+   "id": "lamp_reminder",
+   "frames": 190,
+   "fps": 24,
+   "loop": false,
+   "bbox": [
+    16,
+    147,
+    587,
+    830
+   ],
+   "source": "30_lamp_reminder.mp4"
+  }
+ },
+ "canvas": [
+  648,
+  852
+ ],
+ "fps": 24,
+ "scale": 0.6,
+ "stage_y": [
+  150,
+  1570
+ ],
+ "foot_y": 829
+}
